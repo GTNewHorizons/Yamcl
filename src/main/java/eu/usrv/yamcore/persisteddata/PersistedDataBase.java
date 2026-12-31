@@ -9,10 +9,12 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InvalidClassException;
 import java.io.ObjectInput;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutput;
 import java.io.ObjectOutputStream;
+import java.io.ObjectStreamClass;
 import java.io.OutputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -151,7 +153,7 @@ public class PersistedDataBase implements IPersistedDataBase {
         try {
             InputStream file = new FileInputStream(pInputFile);
             InputStream buffer = new BufferedInputStream(file);
-            ObjectInput input = new ObjectInputStream(buffer);
+            ObjectInput input = new StorageFileInputStream(buffer);
 
             try {
                 _mDataStorage = (HashMap<String, String>) input.readObject();
@@ -197,6 +199,26 @@ public class PersistedDataBase implements IPersistedDataBase {
 
         } catch (IOException e1) {
             e1.printStackTrace();
+        }
+    }
+
+    private static final class StorageFileInputStream extends ObjectInputStream {
+
+        private StorageFileInputStream(InputStream in) throws IOException {
+            super(in);
+        }
+
+        @Override
+        protected Class<?> resolveClass(ObjectStreamClass desc) throws IOException, ClassNotFoundException {
+            if (!HashMap.class.getName().equals(desc.getName())) {
+                throw new InvalidClassException(desc.getName(), "Class is not part of a storage file");
+            }
+            return super.resolveClass(desc);
+        }
+
+        @Override
+        protected Class<?> resolveProxyClass(String[] interfaces) throws IOException {
+            throw new InvalidClassException("Proxy classes are not part of a storage file");
         }
     }
 }
